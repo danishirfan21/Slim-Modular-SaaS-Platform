@@ -1,0 +1,137 @@
+{% extends "layout.twig" %}
+
+{% block content %}
+<div class="card">
+    <h2>Module Management</h2>
+    <p>Install and manage modules for your company.</p>
+</div>
+
+<div id="message"></div>
+
+<div class="card">
+    <div id="modules-list" class="loading">Loading modules...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function showMessage(message, isError = false) {
+        const messageDiv = document.getElementById('message');
+        messageDiv.innerHTML = `<div class="alert ${isError ? 'alert-error' : 'alert-success'}">${message}</div>`;
+        setTimeout(() => messageDiv.innerHTML = '', 5000);
+    }
+
+    async function loadModules() {
+        try {
+            const response = await fetch(`${API_URL}/api/modules`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                if (data.data.length === 0) {
+                    document.getElementById('modules-list').innerHTML = '<p>No modules available</p>';
+                    return;
+                }
+
+                const modulesHtml = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Module</th>
+                                <th>Description</th>
+                                <th>Version</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.data.map(module => `
+                                <tr>
+                                    <td><strong>${module.name}</strong></td>
+                                    <td>${module.description || 'No description'}</td>
+                                    <td>${module.version}</td>
+                                    <td>
+                                        <span class="module-badge ${module.is_installed ? 'active' : 'inactive'}">
+                                            ${module.is_installed ? 'Installed' : 'Not Installed'}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        ${module.is_installed
+                                            ? `<button class="btn btn-danger" onclick="uninstallModule('${module.slug}')">Uninstall</button>`
+                                            : `<button class="btn btn-success" onclick="installModule('${module.slug}')">Install</button>`
+                                        }
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                document.getElementById('modules-list').innerHTML = modulesHtml;
+            } else {
+                document.getElementById('modules-list').innerHTML = '<p class="alert alert-error">Failed to load modules</p>';
+            }
+        } catch (error) {
+            document.getElementById('modules-list').innerHTML = '<p class="alert alert-error">Network error occurred</p>';
+        }
+    }
+
+    async function installModule(moduleName) {
+        if (!confirm(`Are you sure you want to install the ${moduleName} module?`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/modules/install/${moduleName}`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('Module installed successfully');
+                loadModules();
+            } else {
+                showMessage(data.message || 'Installation failed', true);
+            }
+        } catch (error) {
+            showMessage('Network error occurred', true);
+        }
+    }
+
+    async function uninstallModule(moduleName) {
+        if (!confirm(`Are you sure you want to uninstall the ${moduleName} module?`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/api/modules/uninstall/${moduleName}`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('Module uninstalled successfully');
+                loadModules();
+            } else {
+                showMessage(data.message || 'Uninstallation failed', true);
+            }
+        } catch (error) {
+            showMessage('Network error occurred', true);
+        }
+    }
+
+    loadModules();
+</script>
+{% endblock %}

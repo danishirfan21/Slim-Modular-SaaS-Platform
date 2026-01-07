@@ -1,0 +1,186 @@
+{% extends "layout.twig" %}
+
+{% set hideNav = true %}
+
+{% block styles %}
+<style>
+    .login-container {
+        max-width: 400px;
+        margin: 5rem auto;
+    }
+
+    .login-card {
+        background: white;
+        border-radius: 8px;
+        padding: 2rem;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .login-card h2 {
+        text-align: center;
+        margin-bottom: 2rem;
+        color: #2c3e50;
+    }
+
+    .login-tabs {
+        display: flex;
+        margin-bottom: 2rem;
+        border-bottom: 2px solid #eee;
+    }
+
+    .login-tab {
+        flex: 1;
+        padding: 1rem;
+        text-align: center;
+        cursor: pointer;
+        border-bottom: 3px solid transparent;
+        transition: all 0.3s;
+    }
+
+    .login-tab.active {
+        border-bottom-color: #3498db;
+        color: #3498db;
+        font-weight: 600;
+    }
+
+    .tab-content {
+        display: none;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card">
+        <h2>Slim Modular SaaS</h2>
+
+        <div id="message"></div>
+
+        <div class="login-tabs">
+            <div class="login-tab active" onclick="switchTab('login')">Login</div>
+            <div class="login-tab" onclick="switchTab('register')">Register</div>
+        </div>
+
+        <!-- Login Form -->
+        <div id="login-form" class="tab-content active">
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="login-email" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password" required>
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">Login</button>
+            </form>
+        </div>
+
+        <!-- Register Form -->
+        <div id="register-form" class="tab-content">
+            <form onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="register-name" required>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="register-email" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="register-password" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>Company Name</label>
+                    <input type="text" id="register-company" required>
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">Register</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Check if already logged in
+    if (localStorage.getItem('token')) {
+        window.location.href = '/admin/dashboard';
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.login-tab').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+
+        event.target.classList.add('active');
+        document.getElementById(tab + '-form').classList.add('active');
+    }
+
+    function showMessage(message, isError = false) {
+        const messageDiv = document.getElementById('message');
+        messageDiv.innerHTML = `<div class="alert ${isError ? 'alert-error' : 'alert-success'}">${message}</div>`;
+        setTimeout(() => messageDiv.innerHTML = '', 5000);
+    }
+
+    async function handleLogin(event) {
+        event.preventDefault();
+
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+
+        try {
+            const response = await fetch(`${API_URL}/api/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('user', JSON.stringify(data.user));
+                window.location.href = '/admin/dashboard';
+            } else {
+                showMessage(data.message || 'Login failed', true);
+            }
+        } catch (error) {
+            showMessage('Network error occurred', true);
+        }
+    }
+
+    async function handleRegister(event) {
+        event.preventDefault();
+
+        const name = document.getElementById('register-name').value;
+        const email = document.getElementById('register-email').value;
+        const password = document.getElementById('register-password').value;
+        const company_name = document.getElementById('register-company').value;
+
+        try {
+            const response = await fetch(`${API_URL}/api/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password, company_name })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('user', JSON.stringify(data.user));
+                window.location.href = '/admin/dashboard';
+            } else {
+                showMessage(data.errors ? data.errors.join(', ') : data.message, true);
+            }
+        } catch (error) {
+            showMessage('Network error occurred', true);
+        }
+    }
+</script>
+{% endblock %}

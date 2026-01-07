@@ -1,0 +1,152 @@
+{% extends "layout.twig" %}
+
+{% block content %}
+<div class="card">
+    <h2>{{ mode == 'create' ? 'Create Article' : 'Edit Article' }}</h2>
+</div>
+
+<div id="message"></div>
+
+<div class="card">
+    <form id="article-form" onsubmit="handleSubmit(event)">
+        <div class="form-group">
+            <label>Title *</label>
+            <input type="text" id="title" required>
+        </div>
+
+        <div class="form-group">
+            <label>Slug</label>
+            <input type="text" id="slug" placeholder="auto-generated-from-title">
+        </div>
+
+        <div class="form-group">
+            <label>Content *</label>
+            <textarea id="content" required></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Excerpt</label>
+            <input type="text" id="excerpt" placeholder="Optional short description">
+        </div>
+
+        <div class="form-group">
+            <label>Featured Image URL</label>
+            <input type="url" id="featured_image" placeholder="https://example.com/image.jpg">
+        </div>
+
+        <div class="form-group">
+            <label>Status *</label>
+            <select id="status">
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+            <button type="submit" class="btn">{{ mode == 'create' ? 'Create' : 'Update' }} Article</button>
+            <a href="/admin/articles" class="btn" style="background: #95a5a6;">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const mode = '{{ mode }}';
+    const articleId = {{ article_id|default('null') }};
+
+    function showMessage(message, isError = false) {
+        const messageDiv = document.getElementById('message');
+        messageDiv.innerHTML = `<div class="alert ${isError ? 'alert-error' : 'alert-success'}">${message}</div>`;
+        setTimeout(() => messageDiv.innerHTML = '', 5000);
+        window.scrollTo(0, 0);
+    }
+
+    // Auto-generate slug from title
+    document.getElementById('title').addEventListener('input', function(e) {
+        if (!document.getElementById('slug').value) {
+            const slug = e.target.value.toLowerCase()
+                .replace(/[^\w\s-]/g, '')
+                .replace(/\s+/g, '-')
+                .replace(/-+/g, '-');
+            document.getElementById('slug').value = slug;
+        }
+    });
+
+    async function loadArticle() {
+        if (mode === 'edit' && articleId) {
+            try {
+                const response = await fetch(`${API_URL}/api/articles/${articleId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    const article = data.data;
+                    document.getElementById('title').value = article.title;
+                    document.getElementById('slug').value = article.slug;
+                    document.getElementById('content').value = article.content;
+                    document.getElementById('excerpt').value = article.excerpt || '';
+                    document.getElementById('featured_image').value = article.featured_image || '';
+                    document.getElementById('status').value = article.status;
+                } else {
+                    showMessage('Failed to load article', true);
+                }
+            } catch (error) {
+                showMessage('Network error occurred', true);
+            }
+        }
+    }
+
+    async function handleSubmit(event) {
+        event.preventDefault();
+
+        const formData = {
+            title: document.getElementById('title').value,
+            slug: document.getElementById('slug').value,
+            content: document.getElementById('content').value,
+            excerpt: document.getElementById('excerpt').value,
+            featured_image: document.getElementById('featured_image').value,
+            status: document.getElementById('status').value,
+        };
+
+        const url = mode === 'create'
+            ? `${API_URL}/api/articles`
+            : `${API_URL}/api/articles/${articleId}`;
+
+        const method = mode === 'create' ? 'POST' : 'PUT';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(formData)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage(data.message || 'Article saved successfully');
+                setTimeout(() => {
+                    window.location.href = '/admin/articles';
+                }, 1500);
+            } else {
+                showMessage(data.message || 'Failed to save article', true);
+            }
+        } catch (error) {
+            showMessage('Network error occurred', true);
+        }
+    }
+
+    if (mode === 'edit') {
+        loadArticle();
+    }
+</script>
+{% endblock %}

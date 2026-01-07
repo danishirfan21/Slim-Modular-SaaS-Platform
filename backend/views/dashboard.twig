@@ -1,0 +1,104 @@
+{% extends "layout.twig" %}
+
+{% block content %}
+<div class="card">
+    <h2>Dashboard</h2>
+    <div id="user-info"></div>
+</div>
+
+<div class="card">
+    <h3>Recent Articles</h3>
+    <div id="articles-list" class="loading">Loading articles...</div>
+</div>
+
+<div class="card">
+    <h3>Company Information</h3>
+    <div id="company-info" class="loading">Loading company info...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadDashboard() {
+        const user = JSON.parse(localStorage.getItem('user'));
+
+        // Display user info
+        document.getElementById('user-info').innerHTML = `
+            <p><strong>Welcome, ${user.name}!</strong></p>
+            <p>Email: ${user.email}</p>
+            <p>Role: ${user.role}</p>
+        `;
+
+        // Load articles
+        try {
+            const response = await fetch(`${API_URL}/api/articles`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success && data.data.length > 0) {
+                const articlesHtml = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Status</th>
+                                <th>Author</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.data.slice(0, 5).map(article => `
+                                <tr>
+                                    <td>${article.title}</td>
+                                    <td><span class="module-badge ${article.status === 'published' ? 'active' : 'inactive'}">${article.status}</span></td>
+                                    <td>${article.author?.name || 'Unknown'}</td>
+                                    <td>${new Date(article.created_at).toLocaleDateString()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    <br>
+                    <a href="/admin/articles" class="btn">View All Articles</a>
+                `;
+                document.getElementById('articles-list').innerHTML = articlesHtml;
+            } else {
+                document.getElementById('articles-list').innerHTML = `
+                    <p>No articles found. <a href="/admin/articles/create">Create your first article</a></p>
+                `;
+            }
+        } catch (error) {
+            document.getElementById('articles-list').innerHTML = '<p class="alert alert-error">Failed to load articles. Make sure the Article module is installed.</p>';
+        }
+
+        // Load company info
+        try {
+            const response = await fetch(`${API_URL}/api/companies/${user.company_id}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                const company = data.data;
+                document.getElementById('company-info').innerHTML = `
+                    <p><strong>Company:</strong> ${company.name}</p>
+                    <p><strong>Domain:</strong> ${company.domain || 'Not set'}</p>
+                    <p><strong>Status:</strong> <span class="module-badge ${company.is_active ? 'active' : 'inactive'}">${company.is_active ? 'Active' : 'Inactive'}</span></p>
+                    <p><strong>Users:</strong> ${company.users?.length || 0}</p>
+                    <p><strong>Modules:</strong> ${company.modules?.length || 0} installed</p>
+                `;
+            }
+        } catch (error) {
+            document.getElementById('company-info').innerHTML = '<p class="alert alert-error">Failed to load company info</p>';
+        }
+    }
+
+    loadDashboard();
+</script>
+{% endblock %}
